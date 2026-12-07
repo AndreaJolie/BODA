@@ -324,11 +324,12 @@ body.cerrado{overflow:hidden;height:100vh}
     <div style="text-align:center;font-size:32px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)">Puestos reservados</div>
     <div style="display:flex;margin:22px 0 34px;text-align:center">
       <div style="flex:1"><div style="font-size:74px" id="maxA">3</div><div style="font-size:32px">Adultos</div></div>
-      <div style="width:1.5px;background:var(--line)"></div>
-      <div style="flex:1"><div style="font-size:74px" id="maxN">2</div><div style="font-size:32px">Niños</div></div>
+      <div id="cupSep" style="width:1.5px;background:var(--line)"></div>
+      <div id="cupN" style="flex:1"><div style="font-size:74px" id="maxN">2</div><div style="font-size:32px">Niños</div></div>
       <div style="width:1.5px;background:var(--line)"></div>
       <div style="flex:1"><div style="font-size:74px" id="maxT">5</div><div style="font-size:32px">Total</div></div>
     </div>
+    <p id="yaresp" style="text-align:center;font-size:30px;font-style:italic;color:var(--sage);margin:-10px 0 24px"></p>
     <input id="nombre" class="fld" placeholder="Tu nombre y apellido" autocomplete="name">
     <div style="display:flex;gap:24px;margin-top:30px">
       <button type="button" class="opt on" data-v="si">Sí, asistiré</button>
@@ -340,8 +341,8 @@ body.cerrado{overflow:hidden;height:100vh}
         <div style="flex:1"><div style="font-size:36px">Adultos</div>
           <div class="row"><button type="button" class="st" data-k="a" data-d="-1" aria-label="Quitar adulto">–</button><span class="num" id="nA">3</span><button type="button" class="st" data-k="a" data-d="1" aria-label="Agregar adulto">+</button></div>
           <div class="mx">máximo <span id="mA">3</span></div></div>
-        <div style="width:1.5px;background:var(--line)"></div>
-        <div style="flex:1"><div style="font-size:36px">Niños</div>
+        <div id="sepN" style="width:1.5px;background:var(--line)"></div>
+        <div id="colN" style="flex:1"><div style="font-size:36px">Niños</div>
           <div class="row"><button type="button" class="st" data-k="n" data-d="-1" aria-label="Quitar niño">–</button><span class="num" id="nN">2</span><button type="button" class="st" data-k="n" data-d="1" aria-label="Agregar niño">+</button></div>
           <div class="mx">máximo <span id="mN">2</span></div></div>
       </div>
@@ -350,10 +351,17 @@ body.cerrado{overflow:hidden;height:100vh}
     <div style="text-align:center;margin-top:36px"><button type="submit" class="send">Enviar confirmación</button></div>
     <p id="err" style="text-align:center;font-size:30px;color:#9a4a3a;margin-top:18px;min-height:36px"></p>
   </form>
+  <div id="cargando" style="display:none;position:absolute;left:110px;right:110px;top:640px;background:var(--card);border-radius:36px;padding:90px 60px;text-align:center;box-shadow:0 24px 60px rgba(20,25,10,.28)">
+    <div class="script" style="font-size:90px">Un momento…</div>
+    <p style="font-size:40px;line-height:1.45;margin-top:20px;color:var(--ink2)">Estamos preparando tu invitación.</p>
+  </div>
+  <div id="sinlink" style="display:none;position:absolute;left:110px;right:110px;top:640px;background:var(--card);border-radius:36px;padding:90px 60px;text-align:center;box-shadow:0 24px 60px rgba(20,25,10,.28)">
+    <div class="script" style="font-size:90px">Confirmación</div>
+    <p style="font-size:40px;line-height:1.45;margin-top:20px;color:var(--ink2)">Para confirmar tu asistencia, abre el link personal que recibiste por WhatsApp.</p>
+  </div>
   <div id="gracias" style="display:none;position:absolute;left:110px;right:110px;top:640px;background:var(--card);border-radius:36px;padding:90px 60px;text-align:center;box-shadow:0 24px 60px rgba(20,25,10,.28)">
     <div class="script" style="font-size:110px">¡Gracias!</div>
     <p id="gtxt" style="font-size:44px;line-height:1.45;margin-top:20px;color:var(--ink2)"></p>
-    <p style="font-size:28px;color:#9b967f;margin-top:40px">Vista de prueba: por ahora la respuesta no se guarda.</p>
     <button type="button" id="editar" class="opt" style="margin-top:40px;padding:18px 50px;flex:none">Cambiar respuesta</button>
   </div>
 </section></div>
@@ -434,22 +442,44 @@ const abrir=()=>{if(sobre.classList.contains('abierto'))return;sonar();mb.classL
 sobre.addEventListener('click',abrir);
 if(matchMedia('(prefers-reduced-motion:reduce)').matches||location.hash==='#ver'){sobre.classList.add('abierto','fin');document.body.classList.remove('cerrado');empezar();mb.classList.add('ver');}
 
-// confirmación (vista de prueba)
-const MAX={a:3,n:2};let val={a:3,n:2},resp='si';
+// confirmación conectada a la hoja de Google
+const API='https://script.google.com/macros/s/AKfycbxzOaZI8Z-Vnd2ZV20NFk1b3552iD5Vxr4zn1XhqB7ueqLLbfUQwG0A3gHKGB6YgkqPHw/exec';
+const q=new URLSearchParams(location.search).get('i')||'';
+const mm=q.match(/^([A-Za-z0-9]+)-([a-z0-9]{4})$/);
+const INV=mm?{i:mm[1],k:mm[2]}:null;
+const MAX={a:0,n:0};let val={a:0,n:0},resp='si';
+const form=$('#rsvp'),gr=$('#gracias'),sin=$('#sinlink'),carga=$('#cargando');
 const upd=(k)=>{$('#nA').textContent=val.a;$('#nN').textContent=val.n;
  if(k){const e=$(k==='a'?'#nA':'#nN');e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');}
  $$('.st').forEach(b=>{const k=b.dataset.k,d=+b.dataset.d;b.disabled=(d>0&&val[k]>=MAX[k])||(d<0&&val[k]<=0);});};
+const mostrar=(el)=>{[form,gr,sin,carga].forEach(x=>x.style.display='none');el.style.display='block';};
+const aplicar=(d)=>{MAX.a=d.adultos;MAX.n=d.ninos;
+ $('#maxA').textContent=MAX.a;$('#maxN').textContent=MAX.n;$('#maxT').textContent=MAX.a+MAX.n;$('#mA').textContent=MAX.a;$('#mN').textContent=MAX.n;
+ $('#colN').style.display=MAX.n>0?'':'none';$('#sepN').style.display=MAX.n>0?'':'none';
+ $('#cupN').style.display=MAX.n>0?'':'none';$('#cupSep').style.display=MAX.n>0?'':'none';
+ const ya=(d.estado==='Asistirá'||d.estado==='No asistirá');
+ val.a=ya&&d.estado==='Asistirá'?Math.min(MAX.a,+d.aVan||0):MAX.a; val.n=ya&&d.estado==='Asistirá'?Math.min(MAX.n,+d.nVan||0):MAX.n;
+ $('#yaresp').textContent=ya?(d.estado==='Asistirá'?`Ya confirmaron ${d.aVan} ${+d.aVan===1?'adulto':'adultos'}${MAX.n?` y ${d.nVan} ${+d.nVan===1?'niño':'niños'}`:''}. Si algo cambió, pueden actualizar su respuesta.`:'Nos avisaron que no podrán asistir. Si algo cambió, pueden actualizar su respuesta.'):'';
+ if(ya&&d.estado==='No asistirá'){resp='no';$$('#rsvp .opt').forEach(o=>o.classList.toggle('on',o.dataset.v==='no'));$('#cuantos').classList.add('off');}
+ upd();mostrar(form);};
+if(!INV){mostrar(sin);}
+else{mostrar(carga);
+ fetch(API+'?i='+encodeURIComponent(INV.i)+'&k='+encodeURIComponent(INV.k)).then(r=>r.json()).then(d=>{if(d&&d.ok)aplicar(d);else mostrar(sin);})
+ .catch(()=>{$('#cargando p').textContent='No pudimos cargar tu invitación. Revisa tu conexión y vuelve a abrir el link.';});}
 $$('.st').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.k;val[k]=Math.min(MAX[k],Math.max(0,val[k]+(+b.dataset.d)));upd(k);}));
 $$('#rsvp .opt').forEach(b=>b.addEventListener('click',()=>{resp=b.dataset.v;$$('#rsvp .opt').forEach(o=>o.classList.toggle('on',o===b));$('#cuantos').classList.toggle('off',resp!=='si');}));
-const form=$('#rsvp'),gr=$('#gracias');
-form.addEventListener('submit',e=>{e.preventDefault();const n=$('#nombre').value.trim(),err=$('#err');
+form.addEventListener('submit',e=>{e.preventDefault();const n=$('#nombre').value.trim(),err=$('#err'),bt=$('.send');
  if(!n){err.textContent='Escribe tu nombre y apellido.';return;}
- if(resp==='si'&&val.a+val.n===0){err.textContent='Indica al menos una persona.';return;}
- err.textContent='';
- $('#gtxt').textContent=resp==='si'?`${n}, confirmaste ${val.a} ${val.a===1?'adulto':'adultos'} y ${val.n} ${val.n===1?'niño':'niños'}. ¡Los esperamos!`:`${n}, registramos que no podrán asistir. ¡Gracias por avisarnos!`;
- form.style.display='none';gr.style.display='block';gr.classList.remove('ver');void gr.offsetWidth;gr.classList.add('ver');lluvia(8);});
-$('#editar').addEventListener('click',()=>{gr.style.display='none';form.style.display='block';});
-upd();
+ if(resp==='si'&&val.a+val.n===0){err.textContent='Indica al menos una persona, o elige "No podré asistir".';return;}
+ err.textContent='';bt.disabled=true;bt.textContent='Enviando…';
+ const body=JSON.stringify({i:INV.i,k:INV.k,resp:resp,a:val.a,n:val.n,nombre:n,msg:$('#msg').value.trim()});
+ fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body}).then(r=>r.json()).then(d=>{
+  if(!d||!d.ok)throw 0;
+  $('#gtxt').textContent=resp==='si'?`${n}, confirmaste ${val.a} ${val.a===1?'adulto':'adultos'}${MAX.n?` y ${val.n} ${val.n===1?'niño':'niños'}`:''}. ¡Los esperamos!`:`${n}, registramos que no podrán asistir. ¡Gracias por avisarnos!`;
+  mostrar(gr);gr.classList.remove('ver');void gr.offsetWidth;gr.classList.add('ver');lluvia(8);})
+ .catch(()=>{err.textContent='No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.';})
+ .finally(()=>{bt.disabled=false;bt.textContent='Enviar confirmación';});});
+$('#editar').addEventListener('click',()=>{mostrar(form);});
 }
 </script>
 </body></html>
